@@ -1,5 +1,4 @@
 {
-  "/(store)/page": "app/(store)/page.js",
   "/(store)/track-order/page": "app/(store)/track-order/page.js",
   "/api/auth/me/route": "app/api/auth/me/route.js",
   "/api/auth/status/route": "app/api/auth/status/route.js",

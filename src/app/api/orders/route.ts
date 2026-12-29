@@ -84,7 +84,12 @@ export async function POST(req: Request) {
       }),
     ]);
 
-    if (parsed.data.paymentMethod === 'PAYHERE' && settings && !settings.enablePayHere) {
+    if (
+      parsed.data.paymentMethod === 'PAYHERE' &&
+      ((settings && !settings.enablePayHere) ||
+        !process.env.PAYHERE_MERCHANT_ID ||
+        !process.env.PAYHERE_MERCHANT_SECRET)
+    ) {
       return Response.json(
         { error: 'Online PayHere payments are currently disabled.' },
         { status: 400 }

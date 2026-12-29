@@ -1136,7 +1136,7 @@ export function createInitialDatabaseState(): DatabaseState {
     openingHours: 'Monday – Saturday: 8:30 AM – 6:30 PM | Sunday: 9:00 AM – 2:00 PM',
     locationNote: 'Main showroom & dispatch hub on High Level Road, Nugegoda with on-site parking and fitting bay.',
     freeDeliveryThreshold: 75000,
-    enablePayHere: true,
+    enablePayHere: false,
     enableCod: true,
     enableBankTransfer: true,
     bankTransferDetails:

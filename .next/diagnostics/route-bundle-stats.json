@@ -119,11 +119,11 @@
   },
   {
     "route": "/checkout",
-    "firstLoadUncompressedJsBytes": 504040,
+    "firstLoadUncompressedJsBytes": 503532,
     "firstLoadChunkPaths": [
       ".next/static/chunks/2dy35k5y1cz2y.js",
       ".next/static/chunks/368hsp0moq8m7.js",
-      ".next/static/chunks/026dqik10-lgw.js",
+      ".next/static/chunks/2par0giv9yx1j.js",
       ".next/static/chunks/34uj27_zmv66t.js",
       ".next/static/chunks/1xucwbih0mtfa.js",
       ".next/static/chunks/14d72h7botjt6.js",

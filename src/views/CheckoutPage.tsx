@@ -146,14 +146,6 @@ export function CheckoutPage() {
             </div>
           </div>
 
-          {confirmedOrder.paymentMethod === 'PAYHERE' && !payHereConfigured && (
-            <div className="mt-5 p-4 border border-[#292929]/25 bg-[#F7F7F7] text-xs text-[#292929] leading-relaxed">
-              <strong>PayHere Sandbox Notice:</strong> Live PayHere merchant credentials are not
-              configured in this preview environment. Your order has been recorded with payment
-              status <strong>PENDING</strong> — no fake payment confirmation was applied.
-            </div>
-          )}
-
           {confirmedOrder.paymentMethod === 'BANK_TRANSFER' && (
             <div className="mt-5 p-4 border border-[#292929]/25 bg-[#F7F7F7] text-xs text-[#292929] leading-relaxed">
               <strong>Bank Transfer Instructions:</strong> {content?.bankTransferDetails}
@@ -402,7 +394,7 @@ export function CheckoutPage() {
                 </label>
               )}
 
-              {content?.enablePayHere !== false && (
+              {payHereConfigured && content?.enablePayHere === true && (
                 <label
                   className={`flex items-start gap-3 p-4 border cursor-pointer transition-colors ${
                     paymentMethod === 'PAYHERE'
@@ -427,7 +419,6 @@ export function CheckoutPage() {
                     </div>
                     <p className="mt-1 text-xs text-[#6B6B6B]">
                       Visa, MasterCard, LankaQR, and Frimi via verified PayHere server callback.
-                      {!payHereConfigured && ' (Sandbox mode — order stays Pending until verified.)'}
                     </p>
                   </div>
                 </label>

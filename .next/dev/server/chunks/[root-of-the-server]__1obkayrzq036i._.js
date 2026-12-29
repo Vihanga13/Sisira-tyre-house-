@@ -562,7 +562,8 @@ function verifyCsrfOrigin(req) {
         // Ignore malformed APP_URL
         }
     }
-    const host = process.env.TRUST_PROXY === 'true' ? req.headers.get('x-forwarded-host') || req.headers.get('host') : req.headers.get('host');
+    const rawHost = process.env.TRUST_PROXY === 'true' ? req.headers.get('x-forwarded-host') || req.headers.get('host') : req.headers.get('host');
+    const host = rawHost ? rawHost.split(',')[0].trim() : null;
     if (host) {
         const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
         const proto = process.env.TRUST_PROXY === 'true' && req.headers.get('x-forwarded-proto') ? req.headers.get('x-forwarded-proto').split(',')[0].trim() : ("TURBOPACK compile-time truthy", 1) ? 'http' : "TURBOPACK unreachable";

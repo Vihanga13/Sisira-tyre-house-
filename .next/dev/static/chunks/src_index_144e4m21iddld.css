@@ -75,8 +75,6 @@
     --container-2xl: 42rem;
     --container-3xl: 48rem;
     --container-5xl: 64rem;
-    --container-6xl: 72rem;
-    --container-7xl: 80rem;
     --text-xs: .75rem;
     --text-xs--line-height: calc(1 / .75);
     --text-sm: .875rem;
@@ -813,14 +811,6 @@
 
   .max-w-5xl {
     max-width: var(--container-5xl);
-  }
-
-  .max-w-6xl {
-    max-width: var(--container-6xl);
-  }
-
-  .max-w-7xl {
-    max-width: var(--container-7xl);
   }
 
   .max-w-lg {
@@ -1706,11 +1696,6 @@
 
   .text-\[\#E5E4E4\] {
     color: #e5e4e4;
-  }
-
-  .text-\[\#E5E4E4\]\/75 {
-    color: #e5e4e4bf;
-    color: lab(90.6675% .349104 .125206 / .75);
   }
 
   .text-\[\#E5E4E4\]\/80 {
