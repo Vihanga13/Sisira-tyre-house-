@@ -11,21 +11,32 @@ import { SafeImage } from '../components/ui/SafeImage';
 import { ProductCard } from '../components/ui/ProductCard';
 import type { Product } from '../types/index';
 
-export function ProductDetailPage() {
+export function ProductDetailPage({
+  initialProduct,
+  initialRelated,
+}: {
+  initialProduct?: Product;
+  initialRelated?: Product[];
+}) {
   const params = useParams();
   const slug = typeof params?.slug === 'string' ? params.slug : Array.isArray(params?.slug) ? params.slug[0] : undefined;
   const router = useRouter();
   const { addToCart } = useStore();
 
-  const [product, setProduct] = useState<Product | null>(null);
-  const [related, setRelated] = useState<Product[]>([]);
+  const [product, setProduct] = useState<Product | null>(initialProduct ?? null);
+  const [related, setRelated] = useState<Product[]>(initialRelated ?? []);
   const [selectedImage, setSelectedImage] = useState(0);
-  const [quantity, setQuantity] = useState(2);
-  const [loading, setLoading] = useState(true);
+  const [quantity, setQuantity] = useState(
+    initialProduct && initialProduct.stock > 0 && initialProduct.stock < 2 ? 1 : 2
+  );
+  const [loading, setLoading] = useState(!initialProduct);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!slug) return;
+    if (initialProduct && (initialProduct.slug === slug || initialProduct.id === slug)) {
+      return;
+    }
     setLoading(true);
     setError(null);
     setSelectedImage(0);
@@ -41,7 +52,7 @@ export function ProductDetailPage() {
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Unable to load product details.'))
       .finally(() => setLoading(false));
-  }, [slug]);
+  }, [slug, initialProduct]);
 
   if (loading) {
     return (

@@ -1,6 +1,5 @@
-import { prisma } from '@/src/server/db';
 import { handlePrismaError } from '@/src/server/prismaHelpers';
-import { mapProduct } from '@/src/server/prismaMappers';
+import { getPublicProductBySlug } from '@/src/server/storefrontQueries';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,32 +9,15 @@ export async function GET(
 ) {
   try {
     const { slug } = await context.params;
-    const product = await prisma.product.findFirst({
-      where: { OR: [{ slug }, { id: slug }] },
-      include: { brand: true, category: true, spec: true, reviews: true },
-    });
-
-    if (!product) {
+    const data = await getPublicProductBySlug(slug);
+    if (!data) {
       return Response.json({ error: 'Product not found.' }, { status: 404 });
     }
 
-    const rimDiameter = product.spec?.rimDiameter;
-    const relatedDb = await prisma.product.findMany({
-      where: {
-        id: { not: product.id },
-        available: true,
-        OR: [
-          { categoryId: product.categoryId },
-          ...(typeof rimDiameter === 'number' ? [{ spec: { rimDiameter } }] : []),
-        ],
+    return Response.json(data, {
+      headers: {
+        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
       },
-      include: { brand: true, category: true, spec: true, reviews: true },
-      take: 4,
-    });
-
-    return Response.json({
-      product: mapProduct(product),
-      related: relatedDb.map(mapProduct),
     });
   } catch (err) {
     return handlePrismaError(err, 'Failed to load product details.');

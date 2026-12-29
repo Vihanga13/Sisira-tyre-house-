@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
 import { Disc } from 'lucide-react';
 
@@ -9,6 +10,8 @@ interface SafeImageProps {
   className?: string;
   fallbackLabel?: string;
   loading?: 'lazy' | 'eager';
+  sizes?: string;
+  priority?: boolean;
 }
 
 export function SafeImage({
@@ -17,6 +20,8 @@ export function SafeImage({
   className = '',
   fallbackLabel,
   loading = 'lazy',
+  sizes = '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw',
+  priority = false,
 }: SafeImageProps) {
   const [failed, setFailed] = useState(false);
 
@@ -38,11 +43,14 @@ export function SafeImage({
   }
 
   return (
-    <img
+    <Image
       src={src}
       alt={alt}
-      loading={loading}
-      referrerPolicy="no-referrer"
+      width={800}
+      height={600}
+      sizes={sizes}
+      priority={priority}
+      loading={priority ? undefined : loading}
       onError={() => setFailed(true)}
       className={className}
     />

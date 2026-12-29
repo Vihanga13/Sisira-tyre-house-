@@ -4,10 +4,11 @@ import React, { useState } from 'react';
 import { CheckCircle2, Clock, Mail, MapPin, MessageCircle, Phone, Send } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../lib/api';
+import type { WebsiteContent } from '../types/index';
 
-export function ContactPage() {
+export function ContactPage({ initialContent }: { initialContent?: WebsiteContent | null }) {
   const { bootstrap, notify } = useStore();
-  const content = bootstrap?.content;
+  const content = bootstrap?.content ?? initialContent;
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');

@@ -61,8 +61,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [bootstrap, setBootstrap] = useState<BootstrapPayload | null>(null);
   const [loadingBootstrap, setLoadingBootstrap] = useState(true);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
-  const [cart, setCart] = useState<CartItem[]>(() => loadSavedCart());
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  useEffect(() => {
+    setCart(loadSavedCart());
+    setCartHydrated(true);
+  }, []);
 
   const refreshBootstrap = useCallback(async () => {
     setLoadingBootstrap(true);
@@ -82,12 +88,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [refreshBootstrap]);
 
   useEffect(() => {
+    if (!cartHydrated) return;
     try {
       window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
     } catch {
       // Ignore storage quota errors
     }
-  }, [cart]);
+  }, [cart, cartHydrated]);
 
   const notify = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'success') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;

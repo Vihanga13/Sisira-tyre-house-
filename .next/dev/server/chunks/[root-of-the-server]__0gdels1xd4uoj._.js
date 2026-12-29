@@ -275,11 +275,9 @@ function pruneExpiredRateBuckets(now) {
         }
     }
 }
-function checkRateLimit(req, pathKey, maxRequests, windowMs, identifier) {
+function checkInMemoryRateLimit(key, maxRequests, windowMs) {
     const now = Date.now();
     pruneExpiredRateBuckets(now);
-    const clientKey = identifier ? identifier : getTrustedClientIp(req);
-    const key = `${pathKey}:${clientKey}`;
     const bucket = rateBuckets.get(key);
     if (!bucket || now > bucket.resetAt) {
         rateBuckets.set(key, {
@@ -297,6 +295,71 @@ function checkRateLimit(req, pathKey, maxRequests, windowMs, identifier) {
     }
     bucket.count += 1;
     return null;
+}
+async function checkRateLimit(req, pathKey, maxRequests, windowMs, identifier) {
+    const clientKey = identifier ? identifier : getTrustedClientIp(req);
+    const key = `sth:rl:${pathKey}:${clientKey}`;
+    const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
+    const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+    const isProd = ("TURBOPACK compile-time value", "development") === 'production';
+    const allowInMemoryInProd = process.env.ALLOW_IN_MEMORY_RATE_LIMIT === 'true';
+    if (redisUrl && redisToken) {
+        try {
+            const endpoint = `${redisUrl.replace(/\/$/, '')}/pipeline`;
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${redisToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify([
+                    [
+                        'INCR',
+                        key
+                    ],
+                    [
+                        'PEXPIRE',
+                        key,
+                        String(windowMs),
+                        'NX'
+                    ],
+                    [
+                        'PTTL',
+                        key
+                    ]
+                ]),
+                cache: 'no-store'
+            });
+            if (!res.ok) {
+                throw new Error(`Upstash HTTP ${res.status}`);
+            }
+            const results = await res.json();
+            if (!Array.isArray(results) || results[0]?.error || typeof results[0]?.result !== 'number') {
+                throw new Error(results?.[0]?.error || 'Invalid Upstash pipeline response');
+            }
+            const currentCount = results[0].result;
+            const ttlMs = typeof results[2]?.result === 'number' && results[2].result > 0 ? results[2].result : windowMs;
+            if (currentCount > maxRequests) {
+                return Response.json({
+                    error: 'Too many requests. Please wait a moment and try again.'
+                }, {
+                    status: 429,
+                    headers: {
+                        'Retry-After': String(Math.ceil(ttlMs / 1000))
+                    }
+                });
+            }
+            return null;
+        } catch (err) {
+            console.error('Shared rate limiter unavailable:', err instanceof Error ? err.message : err);
+            if ("TURBOPACK compile-time falsy", 0) //TURBOPACK unreachable
+            ;
+            return checkInMemoryRateLimit(key, maxRequests, windowMs);
+        }
+    }
+    if ("TURBOPACK compile-time falsy", 0) //TURBOPACK unreachable
+    ;
+    return checkInMemoryRateLimit(key, maxRequests, windowMs);
 }
 function isDemoLoginEnabled() {
     if (process.env.ADMIN_BOOTSTRAP_PASSCODE && process.env.ADMIN_BOOTSTRAP_PASSCODE.trim().length > 0) {

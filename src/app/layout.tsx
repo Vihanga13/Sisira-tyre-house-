@@ -1,17 +1,28 @@
 import type { Metadata } from 'next';
 import { Providers } from '../components/Providers';
+import { getSiteUrl } from '../lib/seo';
 import '../index.css';
 
+const siteUrl = getSiteUrl();
+
 export const metadata: Metadata = {
-  title: 'Sisira Tyre House – Online Tyre Store & Delivery Tracking',
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: 'Sisira Tyre House – Online Tyre Store & Delivery Tracking',
+    template: '%s | Sisira Tyre House',
+  },
   description:
     'Shop genuine car, SUV, van, motorcycle, and commercial tyres online at Sisira Tyre House. Use Tyre Finder, pay securely, and track delivery across Sri Lanka.',
+  alternates: {
+    canonical: '/',
+  },
   openGraph: {
     title: 'Sisira Tyre House – Online Tyre Store & Delivery Tracking',
     description:
       'Shop genuine car, SUV, van, motorcycle, and commercial tyres online at Sisira Tyre House. Use Tyre Finder, pay securely, and track delivery across Sri Lanka.',
     siteName: 'Sisira Tyre House',
     type: 'website',
+    url: siteUrl,
   },
   twitter: {
     card: 'summary_large_image',
@@ -25,14 +36,27 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const jsonLd = {
+  const autoPartsJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'AutoPartsStore',
     name: 'Sisira Tyre House',
+    url: siteUrl,
     description:
       'Online tyre shopping, tyre size finder, doorstep delivery, and order tracking platform in Sri Lanka.',
     priceRange: 'LKR',
-    paymentAccepted: 'Cash on Delivery, PayHere, Bank Transfer',
+    paymentAccepted: 'Cash on Delivery, Bank Transfer',
+  };
+
+  const websiteJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Sisira Tyre House',
+    url: siteUrl,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${siteUrl}/shop?search={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
   };
 
   return (
@@ -48,7 +72,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-white text-[#292929] antialiased selection:bg-[#E83339] selection:text-white">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(autoPartsJsonLd) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
         <Providers>{children}</Providers>
       </body>

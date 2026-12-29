@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { Award, CheckCircle2, ShieldCheck, Truck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import type { WebsiteContent } from '../types/index';
 
-export function AboutPage() {
+export function AboutPage({ initialContent }: { initialContent?: WebsiteContent | null }) {
   const { bootstrap } = useStore();
-  const content = bootstrap?.content;
+  const content = bootstrap?.content ?? initialContent;
 
   return (
     <div>

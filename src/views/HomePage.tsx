@@ -18,11 +18,19 @@ import {
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ui/ProductCard';
 import { SafeImage } from '../components/ui/SafeImage';
+import type { PublicBootstrapData } from '../server/storefrontQueries';
 
 const HERO_IMAGE = '/assets/images/hero_tyre_banner_1796804205539.jpg';
 
-export function HomePage() {
-  const { bootstrap, loadingBootstrap, bootstrapError, refreshBootstrap } = useStore();
+export function HomePage({ initialBootstrap }: { initialBootstrap?: PublicBootstrapData }) {
+  const {
+    bootstrap: clientBootstrap,
+    loadingBootstrap: clientLoading,
+    bootstrapError,
+    refreshBootstrap,
+  } = useStore();
+  const bootstrap = clientBootstrap ?? initialBootstrap ?? null;
+  const loadingBootstrap = bootstrap ? false : clientLoading;
   const router = useRouter();
 
   const [activeCollection, setActiveCollection] = useState<'featured' | 'bestsellers' | 'offers'>(

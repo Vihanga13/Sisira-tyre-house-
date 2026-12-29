@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ui/ProductCard';
+import type { PublicBootstrapData } from '../server/storefrontQueries';
 import type { Product } from '../types/index';
 
 interface ProductListResponse {
@@ -16,11 +17,19 @@ interface ProductListResponse {
   totalPages: number;
 }
 
-export function ShopPage() {
-  const { bootstrap } = useStore();
+export function ShopPage({
+  initialData,
+  initialBootstrap,
+}: {
+  initialData?: ProductListResponse;
+  initialBootstrap?: PublicBootstrapData;
+}) {
+  const { bootstrap: clientBootstrap } = useStore();
+  const bootstrap = clientBootstrap ?? initialBootstrap ?? null;
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname() || '/shop';
+  const skipFirstFetch = useRef(Boolean(initialData));
 
   const [search, setSearch] = useState(searchParams?.get('search') || '');
   const [brandId, setBrandId] = useState(searchParams?.get('brandId') || '');
@@ -36,11 +45,15 @@ export function ShopPage() {
   const [page, setPage] = useState(Number(searchParams?.get('page')) || 1);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
-  const [data, setData] = useState<ProductListResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<ProductListResponse | null>(initialData ?? null);
+  const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (skipFirstFetch.current) {
+      skipFirstFetch.current = false;
+      return;
+    }
     const controller = new AbortController();
     const params = new URLSearchParams();
     if (search.trim()) params.set('search', search.trim());
