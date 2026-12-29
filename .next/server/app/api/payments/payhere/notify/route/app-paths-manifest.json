@@ -1,0 +1,3 @@
+{
+  "/api/payments/payhere/notify/route": "app/api/payments/payhere/notify/route.js"
+}

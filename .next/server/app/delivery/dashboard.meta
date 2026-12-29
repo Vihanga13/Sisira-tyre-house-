@@ -1,0 +1,40 @@
+{
+  "status": 307,
+  "headers": {
+    "location": "/delivery",
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/delivery/layout,_N_T_/delivery/dashboard/layout,_N_T_/delivery/dashboard/page,_N_T_/delivery/dashboard"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/delivery/dashboard/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 64,
+    "slots": {
+      "children": {
+        "hints": 96,
+        "slots": {
+          "children": {
+            "hints": 96,
+            "slots": {
+              "children": {
+                "hints": 160,
+                "slots": null
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/6e6a258d5a772c4371a008748a5a96a9d43ff1ed2ee65036d1a02e6fddde5147/$/delivery/dashboard",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/delivery/dashboard/page"
+    },
+    "isFallback": false
+  }
+}

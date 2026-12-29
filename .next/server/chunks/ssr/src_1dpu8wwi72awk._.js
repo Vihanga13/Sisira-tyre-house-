@@ -1,0 +1,3 @@
+module.exports=[(()=>{"use strict";return[36102,a=>{var b=a.i(7997),c=a.i(40436);a.s(["default",0,function({children:a}){return(0,b.jsx)(c.AdminLayout,{children:a})}])},95488,a=>{let b=(0,a.i(11857).registerClientReference)(function(){throw Error("Attempted to call AdminLayout() from the server but AdminLayout is on the client. It's not possible to invoke a client function from the server, it can only be rendered as a Component or passed to props of a Client Component.")},"[project]/src/views/admin/AdminLayout.tsx","AdminLayout");a.s(["AdminLayout",0,b])},40436,a=>{var b=a.i(95488);a.n(b)}]})(),44067,function(a){a.n(a.i(36102))}];
+
+//# sourceMappingURL=src_1dpu8wwi72awk._.js.map

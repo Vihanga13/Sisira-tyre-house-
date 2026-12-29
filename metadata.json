@@ -1,0 +1,8 @@
+{
+  "name": "Sisira Tyre House",
+  "description": "Shop genuine tyres online, match by vehicle size with Tyre Finder, arrange doorstep delivery across Sri Lanka, and track every order live with Sisira Tyre House.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
