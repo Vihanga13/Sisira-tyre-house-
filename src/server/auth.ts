@@ -260,23 +260,14 @@ function pruneExpiredRateBuckets(now: number): void {
   }
 }
 
-/**
- * Sliding-window rate limiter.
- * Note: For multi-instance production deployments, replace the in-memory Map
- * with a shared store (e.g., Redis or PostgreSQL rate-limit table).
- */
-export function checkRateLimit(
-  req: Request,
-  pathKey: string,
+function checkInMemoryRateLimit(
+  key: string,
   maxRequests: number,
-  windowMs: number,
-  identifier?: string
+  windowMs: number
 ): Response | null {
   const now = Date.now();
   pruneExpiredRateBuckets(now);
 
-  const clientKey = identifier ? identifier : getTrustedClientIp(req);
-  const key = `${pathKey}:${clientKey}`;
   const bucket = rateBuckets.get(key);
   if (!bucket || now > bucket.resetAt) {
     rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
@@ -290,6 +281,87 @@ export function checkRateLimit(
   }
   bucket.count += 1;
   return null;
+}
+
+/**
+ * Shared atomic sliding-window rate limiter backed by Upstash Redis REST API.
+ * Fails closed (503) in production if Upstash is unavailable or unconfigured
+ * (unless ALLOW_IN_MEMORY_RATE_LIMIT=true is explicitly set for single-instance testing).
+ */
+export async function checkRateLimit(
+  req: Request,
+  pathKey: string,
+  maxRequests: number,
+  windowMs: number,
+  identifier?: string
+): Promise<Response | null> {
+  const clientKey = identifier ? identifier : getTrustedClientIp(req);
+  const key = `sth:rl:${pathKey}:${clientKey}`;
+
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  const isProd = process.env.NODE_ENV === 'production';
+  const allowInMemoryInProd = process.env.ALLOW_IN_MEMORY_RATE_LIMIT === 'true';
+
+  if (redisUrl && redisToken) {
+    try {
+      const endpoint = `${redisUrl.replace(/\/$/, '')}/pipeline`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${redisToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify([
+          ['INCR', key],
+          ['PEXPIRE', key, String(windowMs), 'NX'],
+          ['PTTL', key],
+        ]),
+        cache: 'no-store',
+      });
+
+      if (!res.ok) {
+        throw new Error(`Upstash HTTP ${res.status}`);
+      }
+
+      const results = (await res.json()) as Array<{ result?: number; error?: string }>;
+      if (!Array.isArray(results) || results[0]?.error || typeof results[0]?.result !== 'number') {
+        throw new Error(results?.[0]?.error || 'Invalid Upstash pipeline response');
+      }
+
+      const currentCount = results[0].result;
+      const ttlMs = typeof results[2]?.result === 'number' && results[2].result > 0 ? results[2].result : windowMs;
+      if (currentCount > maxRequests) {
+        return Response.json(
+          { error: 'Too many requests. Please wait a moment and try again.' },
+          {
+            status: 429,
+            headers: { 'Retry-After': String(Math.ceil(ttlMs / 1000)) },
+          }
+        );
+      }
+      return null;
+    } catch (err) {
+      console.error('Shared rate limiter unavailable:', err instanceof Error ? err.message : err);
+      if (isProd && !allowInMemoryInProd) {
+        return Response.json(
+          { error: 'Security rate-limit service is temporarily unavailable. Please try again shortly.' },
+          { status: 503 }
+        );
+      }
+      return checkInMemoryRateLimit(key, maxRequests, windowMs);
+    }
+  }
+
+  if (isProd && !allowInMemoryInProd) {
+    console.error('UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN not configured in production.');
+    return Response.json(
+      { error: 'Security rate-limit service is not configured.' },
+      { status: 503 }
+    );
+  }
+
+  return checkInMemoryRateLimit(key, maxRequests, windowMs);
 }
 
 export function isDemoLoginEnabled(): boolean {

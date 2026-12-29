@@ -2,7 +2,7 @@ import { checkRateLimit } from '@/src/server/auth';
 import { readJsonBody } from '@/src/server/nextAuth';
 
 export async function POST(req: Request) {
-  const limited = checkRateLimit(req, '/api/auth/password-reset', 5, 60_000);
+  const limited = await checkRateLimit(req, '/api/auth/password-reset', 5, 60_000);
   if (limited) return limited;
 
   const body = await readJsonBody<{ email?: string }>(req);

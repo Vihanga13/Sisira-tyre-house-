@@ -17,7 +17,7 @@ const loginSchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const limited = checkRateLimit(req, '/api/auth/login', 20, 60_000);
+  const limited = await checkRateLimit(req, '/api/auth/login', 20, 60_000);
   if (limited) return limited;
 
   try {
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     }
 
     const emailLower = parsed.data.email.toLowerCase();
-    const emailLimited = checkRateLimit(
+    const emailLimited = await checkRateLimit(
       req,
       '/api/auth/login:email',
       8,

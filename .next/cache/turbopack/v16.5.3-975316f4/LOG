@@ -239,3 +239,22 @@ FAM | META SEQ | SST SEQ         | RANGE
   3 | 00000125 | 00000121 SST    |  [========================================]                                                          | 0405b2ebdccbc513-6d55e86cd7a9ab14 (0 MiB, fresh, 112 bytes, 6 entries, 3 tombstones)
   2 | 00000126 | 00000122 SST    | [==================================================================================================] | 0032c864015767f7-ffadf6c89e7288f6 (1 MiB, fresh, 1079783 bytes, 229 entries, 3 tombstones)
   1 | 00000127 | 00000120 SST    | [==================================================================================================] | 0032c864015767f7-ffcdfdfcf80f93fb (0 MiB, fresh, 886323 bytes, 1157 entries, 3 tombstones)
+Time 2026-12-29T11:09:43.6564562Z
+Commit 00000135 1639 keys in 12ms 289µs 800ns
+FAM | META SEQ | SST SEQ         | RANGE
+  0 | 00000132 | 00000131 SST    |                                                                             O                        | c44bdff4074eecdb-c44bdff4074eecdb (0 MiB, fresh, 38 bytes, 1 entries, 0 tombstones)
+  3 | 00000133 | 00000129 SST    |                             O                                                                        | 49600aaf3652a420-49600aaf3652a420 (0 MiB, fresh, 45 bytes, 1 entries, 0 tombstones)
+  2 | 00000134 | 00000130 SST    | [==================================================================================================] | 00a034cfe17fb7f7-ffadf6c89e7288f6 (1 MiB, fresh, 1286099 bytes, 285 entries, 0 tombstones)
+  1 | 00000135 | 00000128 SST    | [==================================================================================================] | 002f37511a149d7f-ffcdfdfcf80f93fb (0 MiB, fresh, 898008 bytes, 1352 entries, 0 tombstones)
+  3 | 00000137 | Compaction:
+  3 | 00000137 | MERGE (7 keys):
+  3 | 00000137 | 00000121 INPUT  |  [========================================]                                                          | 0405b2ebdccbc513-6d55e86cd7a9ab14
+  3 | 00000137 | 00000129 INPUT  |                             O                                                                        | 49600aaf3652a420-49600aaf3652a420
+  3 | 00000137 | 00000136 OUTPUT |  [========================================]                                                          | 0405b2ebdccbc513-6d55e86cd7a9ab14 (compacted)
+Time 2026-12-29T11:09:43.7157319Z
+Commit 00000138 7 keys in 9ms 573µs 700ns
+FAM | META SEQ | SST SEQ         | RANGE
+  3 | 00000137 | 00000136 SST    |  [========================================]                                                          | 0405b2ebdccbc513-6d55e86cd7a9ab14 (0 MiB, compacted, 125 bytes, 7 entries, 3 tombstones)
+  3 | 00000137 | 00000121 00000129 OBSOLETE SST
+    |          | 00000121 00000129 SST DELETED
+    |          | 00000125 00000133 META DELETED

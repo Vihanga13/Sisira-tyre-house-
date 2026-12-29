@@ -15,7 +15,7 @@ const contactSchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const limited = checkRateLimit(req, '/api/contact', 10, 60_000);
+  const limited = await checkRateLimit(req, '/api/contact', 10, 60_000);
   if (limited) return limited;
 
   try {

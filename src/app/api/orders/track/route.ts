@@ -6,7 +6,7 @@ import { handlePrismaError } from '@/src/server/prismaHelpers';
 import { mapOrder } from '@/src/server/prismaMappers';
 
 export async function POST(req: Request) {
-  const limited = checkRateLimit(req, '/api/orders/track', 25, 60_000);
+  const limited = await checkRateLimit(req, '/api/orders/track', 25, 60_000);
   if (limited) return limited;
 
   try {

@@ -20,7 +20,7 @@ const registerSchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const limited = checkRateLimit(req, '/api/auth/register', 15, 60_000);
+  const limited = await checkRateLimit(req, '/api/auth/register', 15, 60_000);
   if (limited) return limited;
 
   try {

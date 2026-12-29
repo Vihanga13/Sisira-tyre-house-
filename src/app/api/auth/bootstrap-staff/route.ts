@@ -24,7 +24,7 @@ const staffBootstrapSchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const limited = checkRateLimit(req, '/api/auth/bootstrap-staff', 10, 60_000);
+  const limited = await checkRateLimit(req, '/api/auth/bootstrap-staff', 10, 60_000);
   if (limited) return limited;
 
   if (
