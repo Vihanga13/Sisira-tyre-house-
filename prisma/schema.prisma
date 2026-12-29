@@ -1,0 +1,426 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  ADMIN
+  DELIVERY
+  CUSTOMER
+}
+
+enum TyreType {
+  TUBELESS
+  TUBE_TYPE
+  RUN_FLAT
+  ALL_TERRAIN
+  HIGHWAY_TERRAIN
+  HEAVY_DUTY
+}
+
+enum Seasonality {
+  ALL_SEASON
+  HIGHWAY
+  ALL_TERRAIN
+  COMMERCIAL
+}
+
+enum OrderStatus {
+  ORDER_PLACED
+  ORDER_CONFIRMED
+  PROCESSING
+  READY_FOR_DISPATCH
+  DISPATCHED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  DELIVERY_FAILED
+  RETURNED
+}
+
+enum PaymentMethod {
+  PAYHERE
+  COD
+  BANK_TRANSFER
+  WEBXPAY
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum GatewayMode {
+  SANDBOX
+  LIVE
+  OFFLINE
+}
+
+enum InventoryReason {
+  ORDER_RESERVED
+  ORDER_CANCELLED
+  RESTOCK
+  MANUAL_ADJUSTMENT
+}
+
+enum EnquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum NotificationAudience {
+  ADMIN
+  CUSTOMER
+  DELIVERY
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  WHATSAPP
+}
+
+model StoreSettings {
+  id                    String        @id @default("default")
+  staffClaimed          Boolean       @default(false)
+  heroHeadline          String
+  heroSubheadline       String
+  promoBannerText       String
+  promoBannerActive     Boolean       @default(true)
+  aboutIntro            String
+  aboutHistory          String
+  aboutMission          String
+  aboutVision           String
+  businessAddress       String
+  businessPhone         String
+  businessEmail         String
+  whatsappNumber        String
+  openingHours          String
+  locationNote          String
+  freeDeliveryThreshold Int           @default(75000)
+  enablePayHere         Boolean       @default(true)
+  enableCod             Boolean       @default(true)
+  enableBankTransfer    Boolean       @default(true)
+  bankTransferDetails   String
+  updatedAt             DateTime      @updatedAt
+  testimonials          Testimonial[]
+}
+
+model Testimonial {
+  id         String        @id
+  settingsId String        @default("default")
+  settings   StoreSettings @relation(fields: [settingsId], references: [id], onDelete: Cascade)
+  authorName String
+  role       String
+  vehicle    String
+  quote      String
+  rating     Int
+}
+
+model User {
+  id           String          @id
+  email        String          @unique
+  fullName     String
+  phone        String
+  role         UserRole        @default(CUSTOMER)
+  vehicleInfo  String?
+  passwordHash String?
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  addresses    Address[]
+  sessions     Session[]
+  orders       Order[]         @relation("CustomerOrders")
+  deliveries   OrderDelivery[] @relation("DriverDeliveries")
+
+  @@index([role, active])
+}
+
+model Session {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      UserRole
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Address {
+  id            String  @id
+  userId        String
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label         String
+  recipientName String
+  phone         String
+  line1         String
+  city          String
+  district      String
+  postalCode    String
+  isDefault     Boolean @default(false)
+
+  @@index([userId])
+}
+
+model Brand {
+  id          String    @id
+  name        String
+  slug        String    @unique
+  country     String
+  description String
+  visible     Boolean   @default(true)
+  featured    Boolean   @default(true)
+  products    Product[]
+}
+
+model Category {
+  id           String    @id
+  name         String
+  slug         String    @unique
+  description  String
+  imageUrl     String
+  visible      Boolean   @default(true)
+  displayOrder Int       @default(1)
+  products     Product[]
+}
+
+model Product {
+  id                    String                 @id
+  slug                  String                 @unique
+  sku                   String                 @unique
+  name                  String
+  model                 String
+  brandId               String
+  brand                 Brand                  @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  categoryId            String
+  category              Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  description           String
+  regularPrice          Int
+  discountPrice         Int?
+  stock                 Int
+  lowStockThreshold     Int                    @default(5)
+  available             Boolean                @default(true)
+  featured              Boolean                @default(false)
+  bestSeller            Boolean                @default(false)
+  images                String[]
+  rating                Float                  @default(4.8)
+  reviewCount           Int                    @default(0)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  spec                  ProductSpec?
+  reviews               ProductReview[]
+  orderItems            OrderItem[]
+  inventoryTransactions InventoryTransaction[]
+
+  @@index([brandId])
+  @@index([categoryId])
+  @@index([available, featured])
+  @@index([available, bestSeller])
+}
+
+model ProductSpec {
+  id                   String      @id @default(cuid())
+  productId            String      @unique
+  product              Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  width                Int
+  aspectRatio          Int
+  rimDiameter          Int
+  loadIndex            String
+  speedRating          String
+  tyreType             TyreType
+  vehicleCompatibility String
+  seasonality          Seasonality
+  warrantyMonths       Int         @default(24)
+
+  @@index([width, aspectRatio, rimDiameter])
+}
+
+model ProductReview {
+  id         String   @id
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  authorName String
+  rating     Int
+  comment    String
+  createdAt  DateTime @default(now())
+
+  @@index([productId])
+}
+
+model Order {
+  id                   String          @id
+  orderNumber          String          @unique
+  idempotencyKey       String?         @unique
+  userId               String?
+  user                 User?           @relation("CustomerOrders", fields: [userId], references: [id], onDelete: SetNull)
+  customerFullName     String
+  customerEmail        String
+  customerPhone        String
+  customerAddress      String
+  customerDistrict     String
+  customerCity         String
+  customerPostalCode   String
+  customerInstructions String?
+  subtotal             Int
+  discount             Int             @default(0)
+  promoCode            String?
+  deliveryFee          Int             @default(0)
+  total                Int
+  status               OrderStatus     @default(ORDER_PLACED)
+  paymentMethod        PaymentMethod
+  paymentStatus        PaymentStatus   @default(PENDING)
+  paymentReference     String
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  items                OrderItem[]
+  delivery             OrderDelivery?
+  trackingHistory      TrackingEvent[]
+  payments             PaymentRecord[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([customerPhone])
+  @@index([createdAt])
+}
+
+// Historical snapshot of each purchased item; productId is nullable so catalog edits/deletions never alter past orders
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  sku       String
+  name      String
+  brandName String
+  sizeLabel String
+  imageUrl  String
+  unitPrice Int
+  quantity  Int
+  lineTotal Int
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderDelivery {
+  id                    String    @id @default(cuid())
+  orderId               String    @unique
+  order                 Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  driverId              String?
+  driver                User?     @relation("DriverDeliveries", fields: [driverId], references: [id], onDelete: SetNull)
+  driverName            String?
+  driverPhone           String?
+  acceptedByDriver      Boolean   @default(false)
+  estimatedDeliveryDate String?
+  deliveryNotes         String?
+  gpsEnabled            Boolean   @default(false)
+  lastLat               Float?
+  lastLng               Float?
+  lastAccuracy          Float?
+  lastLocationUpdatedAt DateTime?
+
+  @@index([driverId])
+}
+
+model TrackingEvent {
+  id        String      @id
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus
+  note      String
+  updatedBy String
+  timestamp DateTime    @default(now())
+
+  @@index([orderId, timestamp])
+}
+
+model PaymentRecord {
+  id                   String        @id
+  orderId              String
+  order                Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderNumber          String
+  customerName         String
+  amount               Int
+  method               PaymentMethod
+  status               PaymentStatus @default(PENDING)
+  reference            String
+  gatewayMode          GatewayMode   @default(OFFLINE)
+  provider             String?
+  gatewayTransactionId String?
+  gatewayPayload       Json?
+  verifiedAt           DateTime?
+  verifiedBy           String?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([orderId])
+  @@index([status])
+  @@index([method, status])
+}
+
+model InventoryTransaction {
+  id            String          @id
+  productId     String
+  product       Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productName   String
+  sku           String
+  delta         Int
+  previousStock Int
+  newStock      Int
+  reason        InventoryReason
+  reference     String?
+  performedBy   String
+  createdAt     DateTime        @default(now())
+
+  @@index([productId, createdAt])
+}
+
+model ContactEnquiry {
+  id        String        @id
+  name      String
+  email     String
+  phone     String
+  subject   String
+  message   String
+  status    EnquiryStatus @default(NEW)
+  createdAt DateTime      @default(now())
+
+  @@index([status, createdAt])
+}
+
+model AuditLog {
+  id        String   @id
+  actorId   String
+  actorName String
+  actorRole UserRole
+  action    String
+  target    String
+  details   String
+  timestamp DateTime @default(now())
+
+  @@index([timestamp])
+}
+
+model NotificationItem {
+  id          String               @id
+  audience    NotificationAudience
+  recipientId String?
+  channel     NotificationChannel  @default(IN_APP)
+  title       String
+  message     String
+  read        Boolean              @default(false)
+  createdAt   DateTime             @default(now())
+
+  @@index([audience, read, createdAt])
+}
