@@ -1,22 +1,32 @@
-import { extractBearerToken, getSession } from './auth.ts';
-import { findUserById, loadStore, toPublicUser } from './store.ts';
+import { extractSessionToken, getSession, verifyCsrfOrigin } from './auth.ts';
+import { prisma } from './db.ts';
+import { mapUser } from './prismaMappers.ts';
 import type { User, UserRole } from '../types/index.ts';
 
-export function getOptionalAuthUser(req: Request): { authUser?: User; authToken?: string } {
-  const token = extractBearerToken(req);
-  const session = getSession(token);
-  if (!session) return {};
-  const store = loadStore();
-  const user = findUserById(store, session.userId);
-  if (!user || !user.active) return {};
-  return { authUser: toPublicUser(user), authToken: token };
+export async function getOptionalAuthUser(
+  req: Request
+): Promise<{ authUser?: User; authToken?: string; authSource?: 'bearer' | 'cookie' | 'none' }> {
+  const { token, source } = extractSessionToken(req);
+  const session = await getSession(token);
+  if (!session) return { authSource: source };
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    include: { addresses: true },
+  });
+  if (!user || !user.active) return { authSource: source };
+  return { authUser: mapUser(user), authToken: token, authSource: source };
 }
 
-export function requireAuthUser(
+export async function requireAuthUser(
   req: Request
-): { authUser: User; authToken: string } | { errorResponse: Response } {
-  const token = extractBearerToken(req);
-  const session = getSession(token);
+): Promise<{ authUser: User; authToken: string } | { errorResponse: Response }> {
+  const { token, source } = extractSessionToken(req);
+  if (source === 'cookie') {
+    const csrfError = verifyCsrfOrigin(req);
+    if (csrfError) return { errorResponse: csrfError };
+  }
+
+  const session = await getSession(token);
   if (!session || !token) {
     return {
       errorResponse: Response.json(
@@ -25,21 +35,23 @@ export function requireAuthUser(
       ),
     };
   }
-  const store = loadStore();
-  const user = findUserById(store, session.userId);
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    include: { addresses: true },
+  });
   if (!user || !user.active) {
     return {
       errorResponse: Response.json({ error: 'Session is no longer valid.' }, { status: 401 }),
     };
   }
-  return { authUser: toPublicUser(user), authToken: token };
+  return { authUser: mapUser(user), authToken: token };
 }
 
-export function requireRoleUser(
+export async function requireRoleUser(
   req: Request,
   ...roles: UserRole[]
-): { authUser: User; authToken: string } | { errorResponse: Response } {
-  const auth = requireAuthUser(req);
+): Promise<{ authUser: User; authToken: string } | { errorResponse: Response }> {
+  const auth = await requireAuthUser(req);
   if ('errorResponse' in auth) return auth;
   if (!roles.includes(auth.authUser.role)) {
     return {

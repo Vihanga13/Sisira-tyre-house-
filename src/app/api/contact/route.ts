@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { normalizePhone } from '@/src/lib/domain';
 import { checkRateLimit } from '@/src/server/auth';
+import { prisma } from '@/src/server/db';
 import { readJsonBody } from '@/src/server/nextAuth';
-import { appendNotification, createId, loadStore, saveStore } from '@/src/server/store';
+import { createId, handlePrismaError } from '@/src/server/prismaHelpers';
+import { mapEnquiry } from '@/src/server/prismaMappers';
 
 const contactSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -16,31 +18,43 @@ export async function POST(req: Request) {
   const limited = checkRateLimit(req, '/api/contact', 10, 60_000);
   if (limited) return limited;
 
-  const body = await readJsonBody(req);
-  const parsed = contactSchema.safeParse(body);
-  if (!parsed.success) {
-    return Response.json(
-      { error: parsed.error.issues[0]?.message || 'Please complete all contact fields.' },
-      { status: 400 }
-    );
+  try {
+    const body = await readJsonBody(req);
+    const parsed = contactSchema.safeParse(body);
+    if (!parsed.success) {
+      return Response.json(
+        { error: parsed.error.issues[0]?.message || 'Please complete all contact fields.' },
+        { status: 400 }
+      );
+    }
+
+    const now = new Date();
+    const enquiryId = createId('enq');
+    const [enquiry] = await prisma.$transaction([
+      prisma.contactEnquiry.create({
+        data: {
+          id: enquiryId,
+          ...parsed.data,
+          phone: normalizePhone(parsed.data.phone),
+          status: 'NEW',
+          createdAt: now,
+        },
+      }),
+      prisma.notificationItem.create({
+        data: {
+          id: createId('not'),
+          audience: 'ADMIN',
+          channel: 'IN_APP',
+          title: `New enquiry: ${parsed.data.subject}`,
+          message: `${parsed.data.name} (${normalizePhone(parsed.data.phone)}) sent a contact message.`,
+          read: false,
+          createdAt: now,
+        },
+      }),
+    ]);
+
+    return Response.json({ enquiry: mapEnquiry(enquiry) }, { status: 201 });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to submit enquiry.');
   }
-
-  const store = loadStore();
-  const enquiry = {
-    id: createId('enq'),
-    ...parsed.data,
-    phone: normalizePhone(parsed.data.phone),
-    status: 'NEW' as const,
-    createdAt: new Date().toISOString(),
-  };
-  store.enquiries.unshift(enquiry);
-  appendNotification(store, {
-    audience: 'ADMIN',
-    channel: 'IN_APP',
-    title: `New enquiry: ${enquiry.subject}`,
-    message: `${enquiry.name} (${enquiry.phone}) sent a contact message.`,
-  });
-  saveStore(store);
-
-  return Response.json({ enquiry }, { status: 201 });
 }

@@ -19,7 +19,7 @@ import { formatLkr, getAllowedStatusUpdates, ORDER_STATUS_LABELS } from '../lib/
 import type { Order, OrderStatus } from '../types/index';
 
 export function DeliveryPortalPage() {
-  const { user, authFetch, logout } = useAuth();
+  const { user, loadingStatus, authFetch, logout } = useAuth();
   const { notify } = useStore();
   const router = useRouter();
 
@@ -42,6 +42,7 @@ export function DeliveryPortalPage() {
   }, [authFetch, notify]);
 
   useEffect(() => {
+    if (loadingStatus) return;
     if (!user) {
       router.replace('/login?from=%2Fdelivery');
       return;
@@ -49,9 +50,9 @@ export function DeliveryPortalPage() {
     if (user.role === 'DELIVERY' || user.role === 'ADMIN') {
       void loadAssignments();
     }
-  }, [user, loadAssignments, router]);
+  }, [loadingStatus, user, loadAssignments, router]);
 
-  if (!user) {
+  if (loadingStatus || !user) {
     return null;
   }
   if (user.role !== 'DELIVERY' && user.role !== 'ADMIN') {

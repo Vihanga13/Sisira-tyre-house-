@@ -10,7 +10,7 @@ import { formatLkr, ORDER_STATUS_LABELS, SRI_LANKA_DISTRICTS } from '../lib/doma
 import type { Order, User } from '../types/index';
 
 export function AccountPage() {
-  const { user, authFetch, logout, setUserDirect } = useAuth();
+  const { user, loadingStatus, authFetch, logout, setUserDirect } = useAuth();
   const { notify } = useStore();
   const pathname = usePathname() || '/account';
   const router = useRouter();
@@ -48,6 +48,7 @@ export function AccountPage() {
       : 'orders';
 
   useEffect(() => {
+    if (loadingStatus) return;
     if (!user) {
       router.replace(`/login?from=${encodeURIComponent(pathname)}`);
       return;
@@ -63,9 +64,9 @@ export function AccountPage() {
       .then((res) => setOrders(res.orders))
       .catch(() => {})
       .finally(() => setLoadingOrders(false));
-  }, [user, authFetch, pathname, router]);
+  }, [loadingStatus, user, authFetch, pathname, router]);
 
-  if (!user) {
+  if (loadingStatus || !user) {
     return null;
   }
 

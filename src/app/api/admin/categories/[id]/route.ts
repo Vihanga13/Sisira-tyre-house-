@@ -1,49 +1,60 @@
 import { isSafeHttpUrl } from '@/src/lib/domain';
 import { categorySchema, toSlug } from '@/src/server/adminSchemas';
+import { prisma } from '@/src/server/db';
 import { readJsonBody, requireRoleUser } from '@/src/server/nextAuth';
-import { loadStore, saveStore } from '@/src/server/store';
+import { handlePrismaError } from '@/src/server/prismaHelpers';
+import { mapCategory } from '@/src/server/prismaMappers';
 
 export async function PUT(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requireRoleUser(req, 'ADMIN');
+  const auth = await requireRoleUser(req, 'ADMIN');
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const { id } = await context.params;
-  const body = await readJsonBody(req);
-  const parsed = categorySchema.safeParse(body);
-  if (!parsed.success) {
-    return Response.json({ error: 'Invalid category details.' }, { status: 400 });
+  try {
+    const { id } = await context.params;
+    const body = await readJsonBody(req);
+    const parsed = categorySchema.safeParse(body);
+    if (!parsed.success) {
+      return Response.json({ error: 'Invalid category details.' }, { status: 400 });
+    }
+
+    const existing = await prisma.category.findUnique({ where: { id } });
+    if (!existing) return Response.json({ error: 'Category not found.' }, { status: 404 });
+
+    const category = await prisma.category.update({
+      where: { id },
+      data: {
+        name: parsed.data.name,
+        slug: toSlug(parsed.data.name),
+        description: parsed.data.description,
+        visible: parsed.data.visible,
+        displayOrder: parsed.data.displayOrder,
+        imageUrl:
+          parsed.data.imageUrl && isSafeHttpUrl(parsed.data.imageUrl)
+            ? parsed.data.imageUrl
+            : existing.imageUrl,
+      },
+    });
+    return Response.json({ category: mapCategory(category) });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to update category.');
   }
-  const store = loadStore();
-  const category = store.categories.find((c) => c.id === id);
-  if (!category) return Response.json({ error: 'Category not found.' }, { status: 404 });
-  Object.assign(category, {
-    name: parsed.data.name,
-    slug: toSlug(parsed.data.name),
-    description: parsed.data.description,
-    visible: parsed.data.visible,
-    displayOrder: parsed.data.displayOrder,
-    imageUrl:
-      parsed.data.imageUrl && isSafeHttpUrl(parsed.data.imageUrl)
-        ? parsed.data.imageUrl
-        : category.imageUrl,
-  });
-  saveStore(store);
-  return Response.json({ category });
 }
 
 export async function DELETE(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requireRoleUser(req, 'ADMIN');
+  const auth = await requireRoleUser(req, 'ADMIN');
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const { id } = await context.params;
-  const store = loadStore();
-  store.categories = store.categories.filter((c) => c.id !== id);
-  saveStore(store);
-  return Response.json({ deleted: true });
+  try {
+    const { id } = await context.params;
+    await prisma.category.delete({ where: { id } });
+    return Response.json({ deleted: true });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to delete category.');
+  }
 }

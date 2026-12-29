@@ -1,15 +1,17 @@
 import type { MetadataRoute } from 'next';
-import { loadStore } from '@/src/server/store';
+import { prisma } from '@/src/server/db';
 
 export const dynamic = 'force-dynamic';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-  const store = loadStore();
+  const products = await prisma.product.findMany({
+    where: { available: true },
+    select: { slug: true },
+  });
+
   const staticRoutes = ['', '/shop', '/tyre-finder', '/track-order', '/about', '/contact'];
-  const productUrls = store.products
-    .filter((p) => p.available)
-    .map((p) => `/shop/${encodeURIComponent(p.slug)}`);
+  const productUrls = products.map((p) => `/shop/${encodeURIComponent(p.slug)}`);
 
   return [...staticRoutes, ...productUrls].map((p) => ({
     url: `${baseUrl}${p}`,

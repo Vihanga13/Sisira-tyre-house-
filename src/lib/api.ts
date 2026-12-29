@@ -12,6 +12,7 @@ export async function apiRequest<T>(
   }
 
   const response = await fetch(url, {
+    credentials: 'same-origin',
     ...rest,
     headers: mergedHeaders,
   });

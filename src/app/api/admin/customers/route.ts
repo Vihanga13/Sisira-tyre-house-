@@ -1,29 +1,46 @@
+import { prisma } from '@/src/server/db';
 import { requireRoleUser } from '@/src/server/nextAuth';
-import { loadStore, toPublicUser } from '@/src/server/store';
+import { handlePrismaError } from '@/src/server/prismaHelpers';
+import { mapOrder, mapUser } from '@/src/server/prismaMappers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
-  const auth = requireRoleUser(req, 'ADMIN');
+  const auth = await requireRoleUser(req, 'ADMIN');
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const store = loadStore();
-  const customers = store.users
-    .filter((u) => u.role === 'CUSTOMER')
-    .map((u) => {
-      const orders = store.orders.filter(
-        (o) => o.userId === u.id || o.customer.email.toLowerCase() === u.email.toLowerCase()
+  try {
+    const [customersDb, ordersDb] = await Promise.all([
+      prisma.user.findMany({
+        where: { role: 'CUSTOMER' },
+        include: { addresses: true },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.order.findMany({
+        include: { items: true, delivery: true, trackingHistory: true },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    const orders = ordersDb.map(mapOrder);
+    const customers = customersDb.map((u) => {
+      const userOrders = orders.filter(
+        (o) =>
+          o.userId === u.id || o.customer.email.toLowerCase() === u.email.toLowerCase()
       );
-      const totalSpent = orders
+      const totalSpent = userOrders
         .filter((o) => o.status !== 'CANCELLED')
         .reduce((s, o) => s + o.total, 0);
       return {
-        ...toPublicUser(u),
-        orderCount: orders.length,
+        ...mapUser(u),
+        orderCount: userOrders.length,
         totalSpent,
-        orders,
+        orders: userOrders,
       };
     });
 
-  return Response.json({ customers });
+    return Response.json({ customers });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to load customers.');
+  }
 }

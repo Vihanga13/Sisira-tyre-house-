@@ -9,12 +9,21 @@ import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../lib/api';
 
+function sanitizeRedirectPath(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return null;
+  }
+  return trimmed;
+}
+
 export function LoginPage() {
   const { login, demoLogin, authStatus } = useAuth();
   const { notify } = useStore();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = searchParams?.get('from');
+  const nextPath = sanitizeRedirectPath(searchParams?.get('from'));
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -82,28 +91,24 @@ export function LoginPage() {
     role: 'CUSTOMER' | 'ADMIN' | 'DELIVERY';
     title: string;
     subtitle: string;
-    email: string;
     icon: typeof UserIcon;
   }> = [
     {
       role: 'ADMIN',
       title: 'Store Administrator',
       subtitle: 'Manage products, orders, inventory, deliveries, and CMS',
-      email: authStatus?.staffAccounts.adminEmail || 'admin@sisiratyre.example',
       icon: ShieldCheck,
     },
     {
       role: 'DELIVERY',
       title: 'Delivery Rider (Nimal Perera)',
       subtitle: 'View assigned deliveries, update dispatch status, and share GPS',
-      email: authStatus?.staffAccounts.deliveryEmail || 'delivery@sisiratyre.example',
       icon: Truck,
     },
     {
       role: 'CUSTOMER',
       title: 'Demo Customer (Tharindu Fernando)',
       subtitle: 'Inspect sample orders, saved addresses, and faster checkout',
-      email: authStatus?.staffAccounts.customerEmail || 'tharindu@example.com',
       icon: UserIcon,
     },
   ];
@@ -260,9 +265,6 @@ export function LoginPage() {
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-white">{acc.title}</p>
                         <p className="text-xs text-[#9E9A9A] mt-0.5">{acc.subtitle}</p>
-                        <p className="text-[11px] font-mono text-[#E5E4E4]/75 mt-1 truncate">
-                          {acc.email}
-                        </p>
                       </div>
                     </div>
                     <span className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[#E83339]">
@@ -282,9 +284,9 @@ export function LoginPage() {
             <p className="text-sm text-[#6B6B6B] leading-relaxed">
               Use your assigned Sisira Tyre House staff credentials on the sign-in form to access:
             </p>
-            <ul className="text-xs text-[#292929] space-y-1.5 font-mono">
-              <li>Admin Dashboard: admin@sisiratyre.example</li>
-              <li>Delivery Portal: delivery@sisiratyre.example</li>
+            <ul className="text-xs text-[#292929] space-y-1.5">
+              <li>• Admin Dashboard (Store Managers)</li>
+              <li>• Delivery Portal (Assigned Riders)</li>
             </ul>
           </div>
         )}

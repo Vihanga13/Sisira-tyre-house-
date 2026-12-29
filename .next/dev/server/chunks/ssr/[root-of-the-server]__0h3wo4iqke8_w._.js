@@ -67,10 +67,16 @@ function AuthProvider({ children }) {
     const [loadingStatus, setLoadingStatus] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(true);
     const loadAuthStatus = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async ()=>{
         try {
-            const status = await (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$api$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["apiRequest"])('/api/auth/status');
-            setAuthStatus(status);
-        } catch  {
-        // Ignore transient status error
+            const [statusResult, meResult] = await Promise.allSettled([
+                (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$api$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["apiRequest"])('/api/auth/status'),
+                (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$api$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["apiRequest"])('/api/auth/me')
+            ]);
+            if (statusResult.status === 'fulfilled') {
+                setAuthStatus(statusResult.value);
+            }
+            if (meResult.status === 'fulfilled') {
+                setUser(meResult.value.user);
+            }
         } finally{
             setLoadingStatus(false);
         }
@@ -128,21 +134,20 @@ function AuthProvider({ children }) {
         const activeToken = token;
         setToken(null);
         setUser(null);
-        if (activeToken) {
-            await (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$api$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["apiRequest"])('/api/auth/logout', {
-                method: 'POST',
+        await (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$api$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["apiRequest"])('/api/auth/logout', {
+            method: 'POST',
+            ...activeToken ? {
                 token: activeToken
-            }).catch(()=>{});
-        }
+            } : {}
+        }).catch(()=>{});
     }, [
         token
     ]);
     const refreshUser = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async ()=>{
-        if (!token) return;
         try {
-            const res = await (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$api$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["apiRequest"])('/api/auth/me', {
+            const res = await (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$api$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["apiRequest"])('/api/auth/me', token ? {
                 token
-            });
+            } : {});
             setUser(res.user);
         } catch  {
             setToken(null);
@@ -177,7 +182,7 @@ function AuthProvider({ children }) {
         children: children
     }, void 0, false, {
         fileName: "[project]/src/context/AuthContext.tsx",
-        lineNumber: 152,
+        lineNumber: 153,
         columnNumber: 5
     }, this);
 }
@@ -376,6 +381,7 @@ async function apiRequest(url, options = {}) {
         mergedHeaders.Authorization = `Bearer ${token}`;
     }
     const response = await fetch(url, {
+        credentials: 'same-origin',
         ...rest,
         headers: mergedHeaders
     });

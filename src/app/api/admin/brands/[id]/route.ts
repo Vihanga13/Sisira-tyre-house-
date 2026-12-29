@@ -1,38 +1,49 @@
 import { brandSchema, toSlug } from '@/src/server/adminSchemas';
+import { prisma } from '@/src/server/db';
 import { readJsonBody, requireRoleUser } from '@/src/server/nextAuth';
-import { loadStore, saveStore } from '@/src/server/store';
+import { handlePrismaError } from '@/src/server/prismaHelpers';
+import { mapBrand } from '@/src/server/prismaMappers';
 
 export async function PUT(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requireRoleUser(req, 'ADMIN');
+  const auth = await requireRoleUser(req, 'ADMIN');
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const { id } = await context.params;
-  const body = await readJsonBody(req);
-  const parsed = brandSchema.safeParse(body);
-  if (!parsed.success) {
-    return Response.json({ error: 'Invalid brand details.' }, { status: 400 });
+  try {
+    const { id } = await context.params;
+    const body = await readJsonBody(req);
+    const parsed = brandSchema.safeParse(body);
+    if (!parsed.success) {
+      return Response.json({ error: 'Invalid brand details.' }, { status: 400 });
+    }
+
+    const brand = await prisma.brand.update({
+      where: { id },
+      data: {
+        ...parsed.data,
+        slug: toSlug(parsed.data.name),
+      },
+    });
+    return Response.json({ brand: mapBrand(brand) });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to update brand.');
   }
-  const store = loadStore();
-  const brand = store.brands.find((b) => b.id === id);
-  if (!brand) return Response.json({ error: 'Brand not found.' }, { status: 404 });
-  Object.assign(brand, parsed.data, { slug: toSlug(parsed.data.name) });
-  saveStore(store);
-  return Response.json({ brand });
 }
 
 export async function DELETE(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requireRoleUser(req, 'ADMIN');
+  const auth = await requireRoleUser(req, 'ADMIN');
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const { id } = await context.params;
-  const store = loadStore();
-  store.brands = store.brands.filter((b) => b.id !== id);
-  saveStore(store);
-  return Response.json({ deleted: true });
+  try {
+    const { id } = await context.params;
+    await prisma.brand.delete({ where: { id } });
+    return Response.json({ deleted: true });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to delete brand.');
+  }
 }

@@ -1,7 +1,14 @@
 import { z } from 'zod';
-import { checkRateLimit, createSession } from '@/src/server/auth';
+import {
+  buildSessionCookie,
+  checkRateLimit,
+  createSession,
+  isDemoLoginEnabled,
+} from '@/src/server/auth';
+import { prisma } from '@/src/server/db';
 import { readJsonBody } from '@/src/server/nextAuth';
-import { hasConfiguredAdminPasscode, loadStore, toPublicUser } from '@/src/server/store';
+import { handlePrismaError } from '@/src/server/prismaHelpers';
+import { mapUser } from '@/src/server/prismaMappers';
 
 const demoLoginSchema = z.object({
   role: z.enum(['CUSTOMER', 'ADMIN', 'DELIVERY']),
@@ -11,34 +18,47 @@ export async function POST(req: Request) {
   const limited = checkRateLimit(req, '/api/auth/demo-login', 30, 60_000);
   if (limited) return limited;
 
-  if (hasConfiguredAdminPasscode()) {
+  if (!isDemoLoginEnabled()) {
     return Response.json(
       {
         error:
-          'Demo sign-in is disabled while server passcodes are configured. Please sign in with credentials.',
+          'Demo sign-in is disabled in this environment. Please sign in with your credentials.',
       },
       { status: 403 }
     );
   }
 
-  const body = await readJsonBody(req);
-  const parsed = demoLoginSchema.safeParse(body);
-  if (!parsed.success) {
-    return Response.json({ error: 'Invalid demo role requested.' }, { status: 400 });
-  }
+  try {
+    const body = await readJsonBody(req);
+    const parsed = demoLoginSchema.safeParse(body);
+    if (!parsed.success) {
+      return Response.json({ error: 'Invalid demo role requested.' }, { status: 400 });
+    }
 
-  const store = loadStore();
-  const targetUser = store.users.find((u) => u.role === parsed.data.role && u.active);
-  if (!targetUser) {
+    const targetUser = await prisma.user.findFirst({
+      where: { role: parsed.data.role, active: true },
+      include: { addresses: true },
+    });
+    if (!targetUser) {
+      return Response.json(
+        { error: 'Demo account for this role is unavailable.' },
+        { status: 404 }
+      );
+    }
+
+    const session = await createSession(targetUser);
     return Response.json(
-      { error: 'Demo account for this role is unavailable.' },
-      { status: 404 }
+      {
+        token: session.token,
+        user: mapUser(targetUser),
+      },
+      {
+        headers: {
+          'Set-Cookie': buildSessionCookie(session.token, session.expiresAt),
+        },
+      }
     );
+  } catch (err) {
+    return handlePrismaError(err, 'Demo sign-in failed.');
   }
-
-  const session = createSession(targetUser);
-  return Response.json({
-    token: session.token,
-    user: toPublicUser(targetUser),
-  });
 }

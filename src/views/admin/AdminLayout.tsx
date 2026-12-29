@@ -40,18 +40,18 @@ const ADMIN_LINKS = [
 ];
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, loadingStatus, logout } = useAuth();
   const pathname = usePathname() || '/admin';
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    if (!user) {
+    if (!loadingStatus && !user) {
       router.replace(`/login?from=${encodeURIComponent(pathname)}`);
     }
-  }, [user, pathname, router]);
+  }, [loadingStatus, user, pathname, router]);
 
-  if (!user) {
+  if (loadingStatus || !user) {
     return null;
   }
 

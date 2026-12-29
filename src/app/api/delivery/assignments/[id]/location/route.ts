@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { prisma } from '@/src/server/db';
 import { readJsonBody, requireRoleUser } from '@/src/server/nextAuth';
-import { loadStore, saveStore } from '@/src/server/store';
+import { handlePrismaError } from '@/src/server/prismaHelpers';
+import { mapOrder } from '@/src/server/prismaMappers';
 
 const gpsLocationSchema = z.object({
   enabled: z.boolean(),
@@ -13,42 +15,64 @@ export async function PATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requireRoleUser(req, 'DELIVERY', 'ADMIN');
+  const auth = await requireRoleUser(req, 'DELIVERY', 'ADMIN');
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const { id } = await context.params;
-  const body = await readJsonBody(req);
-  const parsed = gpsLocationSchema.safeParse(body);
-  if (!parsed.success) {
-    return Response.json({ error: 'Invalid location payload.' }, { status: 400 });
-  }
-  const store = loadStore();
-  const order = store.orders.find((o) => o.id === id);
-  if (!order) return Response.json({ error: 'Order not found.' }, { status: 404 });
+  try {
+    const { id } = await context.params;
+    const body = await readJsonBody(req);
+    const parsed = gpsLocationSchema.safeParse(body);
+    if (!parsed.success) {
+      return Response.json({ error: 'Invalid location payload.' }, { status: 400 });
+    }
 
-  if (auth.authUser.role !== 'ADMIN' && order.delivery.driverId !== auth.authUser.id) {
-    return Response.json(
-      { error: 'This delivery is not assigned to your account.' },
-      { status: 403 }
-    );
-  }
+    const order = await prisma.order.findUnique({
+      where: { id },
+      include: { delivery: true },
+    });
+    if (!order) return Response.json({ error: 'Order not found.' }, { status: 404 });
 
-  order.delivery.gpsEnabled = parsed.data.enabled;
-  if (
-    parsed.data.enabled &&
-    typeof parsed.data.lat === 'number' &&
-    typeof parsed.data.lng === 'number'
-  ) {
-    order.delivery.lastLocation = {
-      lat: parsed.data.lat,
-      lng: parsed.data.lng,
-      accuracy: parsed.data.accuracy,
-      updatedAt: new Date().toISOString(),
-    };
-  } else if (!parsed.data.enabled) {
-    order.delivery.lastLocation = undefined;
-  }
-  saveStore(store);
+    if (auth.authUser.role !== 'ADMIN' && order.delivery?.driverId !== auth.authUser.id) {
+      return Response.json(
+        { error: 'This delivery is not assigned to your account.' },
+        { status: 403 }
+      );
+    }
 
-  return Response.json({ order });
+    const hasCoords =
+      parsed.data.enabled &&
+      typeof parsed.data.lat === 'number' &&
+      typeof parsed.data.lng === 'number';
+
+    const updated = await prisma.order.update({
+      where: { id: order.id },
+      data: {
+        delivery: {
+          update: {
+            gpsEnabled: parsed.data.enabled,
+            ...(hasCoords
+              ? {
+                  lastLat: parsed.data.lat,
+                  lastLng: parsed.data.lng,
+                  lastAccuracy: parsed.data.accuracy ?? null,
+                  lastLocationUpdatedAt: new Date(),
+                }
+              : !parsed.data.enabled
+                ? {
+                    lastLat: null,
+                    lastLng: null,
+                    lastAccuracy: null,
+                    lastLocationUpdatedAt: null,
+                  }
+                : {}),
+          },
+        },
+      },
+      include: { items: true, delivery: true, trackingHistory: true },
+    });
+
+    return Response.json({ order: mapOrder(updated) });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to update delivery location.');
+  }
 }

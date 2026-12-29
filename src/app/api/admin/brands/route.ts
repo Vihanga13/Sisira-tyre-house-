@@ -1,43 +1,60 @@
 import { brandSchema, toSlug } from '@/src/server/adminSchemas';
+import { prisma } from '@/src/server/db';
 import { readJsonBody, requireRoleUser } from '@/src/server/nextAuth';
-import { appendAuditLog, createId, loadStore, saveStore } from '@/src/server/store';
+import { createId, handlePrismaError } from '@/src/server/prismaHelpers';
+import { mapBrand } from '@/src/server/prismaMappers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
-  const auth = requireRoleUser(req, 'ADMIN');
+  const auth = await requireRoleUser(req, 'ADMIN');
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  return Response.json({ brands: loadStore().brands });
+  try {
+    const brands = await prisma.brand.findMany();
+    return Response.json({ brands: brands.map(mapBrand) });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to load brands.');
+  }
 }
 
 export async function POST(req: Request) {
-  const auth = requireRoleUser(req, 'ADMIN');
+  const auth = await requireRoleUser(req, 'ADMIN');
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const body = await readJsonBody(req);
-  const parsed = brandSchema.safeParse(body);
-  if (!parsed.success) {
-    return Response.json(
-      { error: parsed.error.issues[0]?.message || 'Invalid brand.' },
-      { status: 400 }
-    );
+  try {
+    const body = await readJsonBody(req);
+    const parsed = brandSchema.safeParse(body);
+    if (!parsed.success) {
+      return Response.json(
+        { error: parsed.error.issues[0]?.message || 'Invalid brand.' },
+        { status: 400 }
+      );
+    }
+
+    const [brand] = await prisma.$transaction([
+      prisma.brand.create({
+        data: {
+          id: createId('brand'),
+          slug: toSlug(parsed.data.name),
+          ...parsed.data,
+        },
+      }),
+      prisma.auditLog.create({
+        data: {
+          id: createId('aud'),
+          actorId: auth.authUser.id,
+          actorName: auth.authUser.fullName,
+          actorRole: 'ADMIN',
+          action: 'BRAND_CREATED',
+          target: parsed.data.name,
+          details: `Created brand ${parsed.data.name}.`,
+        },
+      }),
+    ]);
+
+    return Response.json({ brand: mapBrand(brand) }, { status: 201 });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to create brand.');
   }
-  const store = loadStore();
-  const brand = {
-    id: createId('brand'),
-    slug: toSlug(parsed.data.name),
-    ...parsed.data,
-  };
-  store.brands.push(brand);
-  appendAuditLog(store, {
-    actorId: auth.authUser.id,
-    actorName: auth.authUser.fullName,
-    actorRole: 'ADMIN',
-    action: 'BRAND_CREATED',
-    target: brand.name,
-    details: `Created brand ${brand.name}.`,
-  });
-  saveStore(store);
-  return Response.json({ brand }, { status: 201 });
 }

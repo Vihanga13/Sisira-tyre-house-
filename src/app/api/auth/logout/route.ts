@@ -1,6 +1,23 @@
-import { extractBearerToken, revokeSession } from '@/src/server/auth';
+import {
+  clearSessionCookie,
+  extractSessionToken,
+  revokeSession,
+  verifyCsrfOrigin,
+} from '@/src/server/auth';
 
 export async function POST(req: Request) {
-  revokeSession(extractBearerToken(req));
-  return Response.json({ ok: true });
+  const { token, source } = extractSessionToken(req);
+  if (source === 'cookie') {
+    const csrfError = verifyCsrfOrigin(req);
+    if (csrfError) return csrfError;
+  }
+  await revokeSession(token);
+  return Response.json(
+    { ok: true },
+    {
+      headers: {
+        'Set-Cookie': clearSessionCookie(),
+      },
+    }
+  );
 }

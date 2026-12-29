@@ -1,14 +1,18 @@
+import { prisma } from '@/src/server/db';
 import { requireRoleUser } from '@/src/server/nextAuth';
-import { loadStore, saveStore } from '@/src/server/store';
+import { handlePrismaError } from '@/src/server/prismaHelpers';
 
 export async function POST(req: Request) {
-  const auth = requireRoleUser(req, 'ADMIN');
+  const auth = await requireRoleUser(req, 'ADMIN');
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const store = loadStore();
-  for (const n of store.notifications) {
-    if (n.audience === 'ADMIN') n.read = true;
+  try {
+    await prisma.notificationItem.updateMany({
+      where: { audience: 'ADMIN', read: false },
+      data: { read: true },
+    });
+    return Response.json({ ok: true });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to mark notifications as read.');
   }
-  saveStore(store);
-  return Response.json({ ok: true });
 }

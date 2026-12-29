@@ -1,23 +1,34 @@
+import { z } from 'zod';
+import { prisma } from '@/src/server/db';
 import { readJsonBody, requireRoleUser } from '@/src/server/nextAuth';
-import { loadStore, saveStore } from '@/src/server/store';
+import { handlePrismaError } from '@/src/server/prismaHelpers';
+import { mapEnquiry } from '@/src/server/prismaMappers';
+
+const enquiryUpdateSchema = z.object({
+  status: z.enum(['NEW', 'IN_PROGRESS', 'RESOLVED']),
+});
 
 export async function PATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requireRoleUser(req, 'ADMIN');
+  const auth = await requireRoleUser(req, 'ADMIN');
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const { id } = await context.params;
-  const body = await readJsonBody<{ status?: 'NEW' | 'IN_PROGRESS' | 'RESOLVED' }>(req);
-  const status = body?.status;
-  if (!status || !['NEW', 'IN_PROGRESS', 'RESOLVED'].includes(status)) {
-    return Response.json({ error: 'Invalid enquiry status.' }, { status: 400 });
+  try {
+    const { id } = await context.params;
+    const body = await readJsonBody(req);
+    const parsed = enquiryUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return Response.json({ error: 'Invalid enquiry status.' }, { status: 400 });
+    }
+
+    const enquiry = await prisma.contactEnquiry.update({
+      where: { id },
+      data: { status: parsed.data.status },
+    });
+    return Response.json({ enquiry: mapEnquiry(enquiry) });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to update enquiry.');
   }
-  const store = loadStore();
-  const enquiry = store.enquiries.find((e) => e.id === id);
-  if (!enquiry) return Response.json({ error: 'Enquiry not found.' }, { status: 404 });
-  enquiry.status = status;
-  saveStore(store);
-  return Response.json({ enquiry });
 }

@@ -1,23 +1,23 @@
-import { normalizePhone } from '@/src/lib/domain';
+import { prisma } from '@/src/server/db';
 import { requireAuthUser } from '@/src/server/nextAuth';
-import { loadStore } from '@/src/server/store';
+import { handlePrismaError } from '@/src/server/prismaHelpers';
+import { mapOrder } from '@/src/server/prismaMappers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
-  const auth = requireAuthUser(req);
+  const auth = await requireAuthUser(req);
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const store = loadStore();
-  const myPhone = normalizePhone(auth.authUser.phone);
-  const orders = store.orders
-    .filter(
-      (o) =>
-        o.userId === auth.authUser.id ||
-        (o.customer.email.toLowerCase() === auth.authUser.email.toLowerCase() &&
-          normalizePhone(o.customer.phone) === myPhone)
-    )
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  try {
+    const dbOrders = await prisma.order.findMany({
+      where: { userId: auth.authUser.id },
+      include: { items: true, delivery: true, trackingHistory: true },
+      orderBy: { createdAt: 'desc' },
+    });
 
-  return Response.json({ orders });
+    return Response.json({ orders: dbOrders.map(mapOrder) });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to load orders.');
+  }
 }

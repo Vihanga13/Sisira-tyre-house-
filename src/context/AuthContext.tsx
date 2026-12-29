@@ -8,11 +8,6 @@ interface AuthStatus {
   staffSetupRequired: boolean;
   envAdminPasscodeConfigured: boolean;
   demoLoginEnabled: boolean;
-  staffAccounts: {
-    customerEmail?: string;
-    adminEmail: string;
-    deliveryEmail: string;
-  };
 }
 
 interface AuthContextValue {
@@ -51,10 +46,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadAuthStatus = useCallback(async () => {
     try {
-      const status = await apiRequest<AuthStatus>('/api/auth/status');
-      setAuthStatus(status);
-    } catch {
-      // Ignore transient status error
+      const [statusResult, meResult] = await Promise.allSettled([
+        apiRequest<AuthStatus>('/api/auth/status'),
+        apiRequest<{ user: User }>('/api/auth/me'),
+      ]);
+      if (statusResult.status === 'fulfilled') {
+        setAuthStatus(statusResult.value);
+      }
+      if (meResult.status === 'fulfilled') {
+        setUser(meResult.value.user);
+      }
     } finally {
       setLoadingStatus(false);
     }
@@ -125,15 +126,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const activeToken = token;
     setToken(null);
     setUser(null);
-    if (activeToken) {
-      await apiRequest('/api/auth/logout', { method: 'POST', token: activeToken }).catch(() => {});
-    }
+    await apiRequest('/api/auth/logout', {
+      method: 'POST',
+      ...(activeToken ? { token: activeToken } : {}),
+    }).catch(() => {});
   }, [token]);
 
   const refreshUser = useCallback(async () => {
-    if (!token) return;
     try {
-      const res = await apiRequest<{ user: User }>('/api/auth/me', { token });
+      const res = await apiRequest<{ user: User }>('/api/auth/me', token ? { token } : {});
       setUser(res.user);
     } catch {
       setToken(null);

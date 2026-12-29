@@ -1,36 +1,53 @@
+import { prisma } from '@/src/server/db';
 import { requireRoleUser } from '@/src/server/nextAuth';
-import { createId, loadStore, saveStore } from '@/src/server/store';
+import { createId, handlePrismaError } from '@/src/server/prismaHelpers';
+import { mapOrder } from '@/src/server/prismaMappers';
 
 export async function POST(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requireRoleUser(req, 'DELIVERY', 'ADMIN');
+  const auth = await requireRoleUser(req, 'DELIVERY', 'ADMIN');
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const { id } = await context.params;
-  const store = loadStore();
-  const order = store.orders.find((o) => o.id === id);
-  if (!order) return Response.json({ error: 'Assigned order not found.' }, { status: 404 });
+  try {
+    const { id } = await context.params;
+    const order = await prisma.order.findUnique({
+      where: { id },
+      include: { delivery: true },
+    });
+    if (!order) return Response.json({ error: 'Assigned order not found.' }, { status: 404 });
 
-  if (auth.authUser.role !== 'ADMIN' && order.delivery.driverId !== auth.authUser.id) {
-    return Response.json(
-      { error: 'This delivery is not assigned to your account.' },
-      { status: 403 }
-    );
+    if (auth.authUser.role !== 'ADMIN' && order.delivery?.driverId !== auth.authUser.id) {
+      return Response.json(
+        { error: 'This delivery is not assigned to your account.' },
+        { status: 403 }
+      );
+    }
+
+    const now = new Date();
+    const updated = await prisma.order.update({
+      where: { id: order.id },
+      data: {
+        updatedAt: now,
+        delivery: {
+          update: { acceptedByDriver: true },
+        },
+        trackingHistory: {
+          create: {
+            id: createId('trk'),
+            status: order.status,
+            note: `Delivery assignment accepted by ${auth.authUser.fullName}.`,
+            updatedBy: auth.authUser.fullName,
+            timestamp: now,
+          },
+        },
+      },
+      include: { items: true, delivery: true, trackingHistory: true },
+    });
+
+    return Response.json({ order: mapOrder(updated) });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to accept delivery.');
   }
-
-  const now = new Date().toISOString();
-  order.delivery.acceptedByDriver = true;
-  order.updatedAt = now;
-  order.trackingHistory.push({
-    id: createId('trk'),
-    status: order.status,
-    note: `Delivery assignment accepted by ${auth.authUser.fullName}.`,
-    updatedBy: auth.authUser.fullName,
-    timestamp: now,
-  });
-  saveStore(store);
-
-  return Response.json({ order });
 }

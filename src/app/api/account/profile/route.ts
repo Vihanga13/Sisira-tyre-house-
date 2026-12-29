@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { normalizePhone } from '@/src/lib/domain';
+import { prisma } from '@/src/server/db';
 import { readJsonBody, requireAuthUser } from '@/src/server/nextAuth';
-import { findUserById, loadStore, saveStore, toPublicUser } from '@/src/server/store';
+import { handlePrismaError } from '@/src/server/prismaHelpers';
+import { mapUser } from '@/src/server/prismaMappers';
 
 const profileUpdateSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
@@ -10,25 +12,31 @@ const profileUpdateSchema = z.object({
 });
 
 export async function PUT(req: Request) {
-  const auth = requireAuthUser(req);
+  const auth = await requireAuthUser(req);
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  const body = await readJsonBody(req);
-  const parsed = profileUpdateSchema.safeParse(body);
-  if (!parsed.success) {
-    return Response.json(
-      { error: parsed.error.issues[0]?.message || 'Invalid profile fields.' },
-      { status: 400 }
-    );
+  try {
+    const body = await readJsonBody(req);
+    const parsed = profileUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return Response.json(
+        { error: parsed.error.issues[0]?.message || 'Invalid profile fields.' },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: auth.authUser.id },
+      data: {
+        fullName: parsed.data.fullName,
+        phone: normalizePhone(parsed.data.phone),
+        vehicleInfo: parsed.data.vehicleInfo ?? '',
+      },
+      include: { addresses: true },
+    });
+
+    return Response.json({ user: mapUser(updated) });
+  } catch (err) {
+    return handlePrismaError(err, 'Failed to update profile.');
   }
-  const store = loadStore();
-  const user = findUserById(store, auth.authUser.id);
-  if (!user) return Response.json({ error: 'Account not found.' }, { status: 404 });
-
-  user.fullName = parsed.data.fullName;
-  user.phone = normalizePhone(parsed.data.phone);
-  user.vehicleInfo = parsed.data.vehicleInfo ?? '';
-  saveStore(store);
-
-  return Response.json({ user: toPublicUser(user) });
 }
