@@ -68,7 +68,7 @@ export function StoreLayout({ children }: { children: React.ReactNode }) {
           : 'Sign In';
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#292929]">
+    <div className="min-h-screen flex flex-col bg-white text-[#292929] overflow-x-hidden">
       {/* Optional slim dismissible promo strip (<= 40px) */}
       {content?.promoBannerActive && !promoDismissed && (
         <div className="bg-[#1C1C1C] text-white text-xs border-b border-white/10">
@@ -88,7 +88,7 @@ export function StoreLayout({ children }: { children: React.ReactNode }) {
 
       {/* Primary Charcoal Header — Clean 3-Zone Contract */}
       <header className="sticky top-0 z-40 bg-[#292929] text-white border-b border-white/10">
-        <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
+        <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-6">
           {/* Zone 1: Official Brand Wordmark */}
           <Link href="/" aria-label="Sisira Tyre House Home" className="shrink-0">
             <BrandLogo variant="dark" size="md" />

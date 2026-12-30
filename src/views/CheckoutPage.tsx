@@ -58,6 +58,21 @@ export function CheckoutPage() {
   );
 
   useEffect(() => {
+    if (!user) return;
+    setFullName((prev) => prev || user.fullName || '');
+    setEmail((prev) => prev || user.email || '');
+    setPhone((prev) => prev || user.phone || '');
+    if (defaultAddr) {
+      setAddress((prev) => prev || defaultAddr.line1 || '');
+      setCity((prev) => prev || defaultAddr.city || '');
+      setPostalCode((prev) => prev || defaultAddr.postalCode || '');
+      if (!searchParams?.get('district') && defaultAddr.district) {
+        setDistrict(defaultAddr.district);
+      }
+    }
+  }, [user, defaultAddr, searchParams]);
+
+  useEffect(() => {
     if (cart.length === 0) return;
     apiRequest<CartQuote>('/api/cart/quote', {
       method: 'POST',
