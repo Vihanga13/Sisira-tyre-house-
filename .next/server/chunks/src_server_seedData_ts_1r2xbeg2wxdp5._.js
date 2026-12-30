@@ -1,3 +1,0 @@
-module.exports=[47887,a=>{"use strict";a.s(["f",0,{hero:"/assets/images/hero_tyre_banner_1796804205539.jpg",car:"/assets/images/tyre_car_sedan_1796804204247.jpg",suv:"/assets/images/tyre_suv_allterrain_1796804206806.jpg",moto:"/assets/images/tyre_motorcycle_sport_1796804226212.jpg",commercial:"/assets/images/tyre_commercial_truck_1796804204946.jpg"}])}];
-
-//# sourceMappingURL=src_server_seedData_ts_1r2xbeg2wxdp5._.js.map

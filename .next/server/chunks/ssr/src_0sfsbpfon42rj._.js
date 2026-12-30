@@ -1,3 +1,0 @@
-module.exports=[(()=>{"use strict";return[51203,a=>{var b=a.i(7997),c=a.i(16262);a.s(["default",0,function({children:a}){return(0,b.jsx)(c.StoreLayout,{children:a})}])},57024,a=>{let b=(0,a.i(11857).registerClientReference)(function(){throw Error("Attempted to call StoreLayout() from the server but StoreLayout is on the client. It's not possible to invoke a client function from the server, it can only be rendered as a Component or passed to props of a Client Component.")},"[project]/src/components/layout/StoreLayout.tsx","StoreLayout");a.s(["StoreLayout",0,b])},16262,a=>{var b=a.i(57024);a.n(b)}]})(),95325,function(a){a.n(a.i(51203))}];
-
-//# sourceMappingURL=src_0sfsbpfon42rj._.js.map

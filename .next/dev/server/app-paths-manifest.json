@@ -1,7 +1,0 @@
-{
-  "/(store)/track-order/page": "app/(store)/track-order/page.js",
-  "/api/auth/me/route": "app/api/auth/me/route.js",
-  "/api/auth/status/route": "app/api/auth/status/route.js",
-  "/api/bootstrap/route": "app/api/bootstrap/route.js",
-  "/api/orders/track/route": "app/api/orders/track/route.js"
-}

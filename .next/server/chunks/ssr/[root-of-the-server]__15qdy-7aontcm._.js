@@ -1,3 +1,0 @@
-module.exports=[20666,a=>{"use strict";a.i(70396);var b=a.i(73727);a.s(["default",0,function(){(0,b.redirect)("/delivery")}])},54799,(a,b,c)=>{b.exports=a.x("crypto",()=>require("crypto"))},70406,(a,b,c)=>{b.exports=a.x("next/dist/compiled/@opentelemetry/api",()=>require("next/dist/compiled/@opentelemetry/api"))},93695,(a,b,c)=>{b.exports=a.x("next/dist/shared/lib/no-fallback-error.external.js",()=>require("next/dist/shared/lib/no-fallback-error.external.js"))},81111,(a,b,c)=>{b.exports=a.x("node:stream",()=>require("node:stream"))},14747,(a,b,c)=>{b.exports=a.x("path",()=>require("path"))},47676,function(a){a.n(a.i(20666))}];
-
-//# sourceMappingURL=%5Broot-of-the-server%5D__15qdy-7aontcm._.js.map
