@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { LoginPage } from '@/src/views/LoginPage';
 
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <LoginPage />;
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <LoginPage />
+    </Suspense>
+  );
 }

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { getSiteUrl } from '@/src/lib/seo';
 import {
@@ -96,5 +97,9 @@ export default async function Page({
     }),
   ]);
 
-  return <ShopPage initialData={initialData} initialBootstrap={initialBootstrap} />;
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <ShopPage initialData={initialData} initialBootstrap={initialBootstrap} />
+    </Suspense>
+  );
 }

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { getSiteUrl } from '@/src/lib/seo';
 import { TrackOrderPage } from '@/src/views/TrackOrderPage';
@@ -16,5 +17,9 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <TrackOrderPage />;
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <TrackOrderPage />
+    </Suspense>
+  );
 }

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { getSiteUrl } from '@/src/lib/seo';
 import { TyreFinderPage } from '@/src/views/TyreFinderPage';
@@ -17,5 +18,9 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <TyreFinderPage />;
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <TyreFinderPage />
+    </Suspense>
+  );
 }
